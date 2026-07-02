@@ -1,0 +1,443 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة التحكم | Casa Shop</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-gold: #D4AF37;
+            --dark-bg: #1A1A1A;
+            --light-bg: #F4F6F7;
+            --white: #FFFFFF;
+            --border-color: #E0E0E0;
+            --pending: #f39c12;
+            --confirmed: #2ecc71;
+            --unconfirmed: #e74c3c;
+            --blue-info: #3498db;
+        }
+
+        body { font-family: 'Cairo', sans-serif; background-color: var(--light-bg); margin: 0; padding: 0; color: var(--dark-bg); }
+        header { background-color: var(--dark-bg); color: var(--white); padding: 20px; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        header h1 { margin: 0; font-size: 1.8rem; font-weight: 800; }
+        header h1 span { color: var(--primary-gold); }
+        .container { max-width: 1400px; margin: 30px auto; padding: 0 15px; }
+
+        /* الإحصائيات */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .stat-card { background: var(--white); padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-top: 4px solid var(--border-color); }
+        .stat-card.total { border-top-color: var(--blue-info); }
+        .stat-card.pending { border-top-color: var(--pending); }
+        .stat-card.confirmed { border-top-color: var(--confirmed); }
+        .stat-card.unconfirmed { border-top-color: var(--unconfirmed); }
+        .stat-card.money-prod { border-top-color: var(--primary-gold); }
+        .stat-card.money-del { border-top-color: #9b59b6; }
+        .stat-card h3 { margin: 0; font-size: 1rem; color: #7f8c8d; }
+        .stat-card p { margin: 10px 0 0 0; font-size: 1.8rem; font-weight: 800; color: var(--dark-bg); }
+        .money-val { color: var(--primary-gold) !important; }
+
+        /* أدوات التحكم والفلاتر */
+        .controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; background: var(--white); padding: 15px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .filter-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        .btn-filter { background: #eee; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-family: 'Cairo'; font-weight: bold; transition: 0.3s; }
+        .btn-filter.active { background: var(--dark-bg); color: var(--primary-gold); box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        
+        .btn-refresh { background-color: var(--dark-bg); color: var(--primary-gold); border: none; padding: 10px 20px; border-radius: 8px; font-family: 'Cairo', sans-serif; font-weight: bold; cursor: pointer; transition:0.3s;}
+        .btn-refresh:hover { background-color: #333; }
+        .loading-text { font-weight: bold; color: #555; min-width: 180px; }
+
+        /* الجدول */
+        .table-responsive { background: var(--white); border-radius: 12px; overflow-x: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.05); border: 1px solid var(--border-color); }
+        table { width: 100%; border-collapse: collapse; text-align: right; font-size: 0.9rem; }
+        th, td { padding: 12px; border-bottom: 1px solid var(--border-color); white-space: nowrap; }
+        th { background-color: #fdfbf7; font-weight: 800; color: var(--dark-bg); }
+        tr:hover { background-color: #fafafa; }
+
+        /* قوائم تغيير الحالة */
+        .status-select { padding: 8px; border-radius: 6px; font-family: 'Cairo', sans-serif; font-weight: bold; color: white; border: none; cursor: pointer; outline: none; width: 120px; font-size: 0.9rem; }
+        .status-select.pending { background-color: var(--pending); }
+        .status-select.confirmed { background-color: var(--confirmed); }
+        .status-select.unconfirmed { background-color: var(--unconfirmed); }
+        .status-select option { background-color: white; color: var(--dark-bg); font-weight: bold; }
+
+        /* أزرار الإجراءات */
+        .btn-action { padding: 6px 10px; border: none; border-radius: 5px; cursor: pointer; font-family: 'Cairo', sans-serif; font-weight: bold; font-size: 0.85rem; color: white; margin-left: 5px;}
+        .btn-edit { background-color: #3498db; }
+        .btn-edit:hover { background-color: #2980b9; }
+        .btn-delete { background-color: #e74c3c; }
+        .btn-delete:hover { background-color: #c0392b; }
+
+        .address-cell { white-space: normal; min-width: 180px; max-width: 250px; line-height: 1.4; font-size: 0.85rem; color:#555;}
+        .date-cell { font-size: 0.85rem; color: #777; direction: ltr; text-align: right; font-weight:bold;}
+
+        /* نافذة التعديل المنبثقة */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 2000; opacity: 0; transition: opacity 0.3s ease; }
+        .modal-overlay.active { display: flex; opacity: 1; }
+        .modal-box { background: var(--white); padding: 30px; border-radius: 15px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; box-shadow: 0 15px 50px rgba(0,0,0,0.3); transform: scale(0.9); transition: transform 0.3s ease; }
+        .modal-overlay.active .modal-box { transform: scale(1); }
+        .modal-box h3 { color: var(--primary-gold); margin: 0 0 20px 0; border-bottom: 2px solid #eee; padding-bottom: 10px;}
+        
+        .edit-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        @media (max-width: 600px) { .edit-form-grid { grid-template-columns: 1fr; } }
+        
+        .form-group { margin-bottom: 10px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: bold; margin-bottom: 5px; color: #555;}
+        .form-group input, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; font-family: 'Cairo', sans-serif; box-sizing: border-box;}
+        
+        .modal-buttons { display: flex; justify-content: space-between; margin-top: 20px; gap: 10px;}
+        .modal-buttons button { padding: 10px 20px; border: none; border-radius: 6px; font-weight: bold; font-family: 'Cairo', sans-serif; cursor: pointer; flex: 1; font-size: 1rem;}
+        .btn-save { background-color: var(--confirmed); color: white; }
+        .btn-cancel { background-color: #95a5a6; color: white; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>لوحة تحكم الطلبات | <span>Casa Shop</span></h1>
+    </header>
+
+    <div class="container">
+        <!-- قسم الإحصائيات -->
+        <div class="stats-grid">
+            <div class="stat-card total">
+                <h3>إجمالي الطلبيات</h3>
+                <p id="statTotal">0</p>
+            </div>
+            <div class="stat-card confirmed">
+                <h3>طلبات مؤكدة</h3>
+                <p id="statConfirmed">0</p>
+            </div>
+            <div class="stat-card pending">
+                <h3>قيد المعالجة</h3>
+                <p id="statPending">0</p>
+            </div>
+            <div class="stat-card unconfirmed">
+                <h3>غير مؤكدة</h3>
+                <p id="statUnconfirmed">0</p>
+            </div>
+            <div class="stat-card money-prod">
+                <h3>مجموع ثمن المنتجات</h3>
+                <p class="money-val"><span id="statProductsMoney">0</span> دج</p>
+            </div>
+            <div class="stat-card money-del">
+                <h3>مجموع تكلفة التوصيل</h3>
+                <p class="money-val" style="color:#9b59b6 !important;"><span id="statDeliveryMoney">0</span> دج</p>
+            </div>
+        </div>
+
+        <!-- أزرار التحكم والفلترة -->
+        <div class="controls">
+            <div class="filter-group">
+                <button class="btn-filter active" onclick="applyFilter('الكل', this)">الكل</button>
+                <button class="btn-filter" onclick="applyFilter('مؤكد', this)">مؤكد ✅</button>
+                <button class="btn-filter" onclick="applyFilter('قيد المعالجة', this)">قيد المعالجة ⏳</button>
+                <button class="btn-filter" onclick="applyFilter('غير مؤكد', this)">غير مؤكد ❌</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:15px;">
+                <div class="loading-text" id="loadingText"></div>
+                <button class="btn-refresh" onclick="fetchOrders()">تحديث الجدول والإحصائيات 🔄</button>
+            </div>
+        </div>
+
+        <!-- الجدول المسؤول -->
+        <div class="table-responsive">
+            <table>
+                <thead>
+                    <tr>
+                        <th>إجراءات</th>
+                        <th>تغيير الحالة</th>
+                        <th>الرقم</th>
+                        <th>الوقت والتاريخ</th>
+                        <th>الزبون</th>
+                        <th>رقم الهاتف</th>
+                        <th>العنوان كامل</th>
+                        <th>الولاية</th>
+                        <th>نوع التوصيل</th>
+                        <th>المنتج</th>
+                        <th>اللون</th>
+                        <th>المقاس</th>
+                        <th>ثمن المنتج</th>
+                        <th>ثمن التوصيل</th>
+                        <th>الثمن الكلي</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- نافذة التعديل المنبثقة -->
+    <div id="editModal" class="modal-overlay">
+        <div class="modal-box">
+            <h3>✏️ تعديل بيانات الطلبية</h3>
+            <form id="editForm">
+                <input type="hidden" id="editRowNum">
+                <div class="edit-form-grid">
+                    <div class="form-group"><label>الزبون</label><input type="text" id="editClient"></div>
+                    <div class="form-group"><label>رقم الهاتف</label><input type="text" id="editPhone" dir="ltr"></div>
+                    <div class="form-group"><label>الولاية</label><input type="text" id="editWilaya"></div>
+                    <div class="form-group"><label>نوع التوصيل</label><input type="text" id="editLivraison"></div>
+                    <div class="form-group" style="grid-column: 1 / -1;"><label>العنوان الكامل</label><textarea id="editAddress" rows="2"></textarea></div>
+                    <div class="form-group" style="grid-column: 1 / -1;"><label>المنتج</label><input type="text" id="editProduit"></div>
+                    <div class="form-group"><label>اللون</label><input type="text" id="editCouleur"></div>
+                    <div class="form-group"><label>المقاس</label><input type="text" id="editTaille"></div>
+                    <div class="form-group"><label>ثمن المنتج</label><input type="text" id="editPrixProd"></div>
+                    <div class="form-group"><label>ثمن التوصيل</label><input type="text" id="editPrixLivraison"></div>
+                    <div class="form-group"><label>الثمن الكلي (مع التوصيل)</label><input type="text" id="editPrixTotal"></div>
+                </div>
+                <div class="modal-buttons">
+                    <button type="button" class="btn-save" onclick="saveEditedOrder()">حفظ التعديلات ✅</button>
+                    <button type="button" class="btn-cancel" onclick="closeEditModal()">إلغاء ✖️</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // رابط السكريبت الخاص بك
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz4_W9sw-JxJtHJ0TF4ZvqX2G0tJue8-Yu9Tb3ccY0bE_zRk8_v5dNqTxpNyHoqds2HLQ/exec';
+        let globalOrders = []; 
+        let currentFilter = 'الكل';
+
+        document.addEventListener('DOMContentLoaded', fetchOrders);
+
+        function showLoading(msg, isError = false) {
+            const loader = document.getElementById('loadingText');
+            loader.textContent = msg;
+            loader.style.color = isError ? 'var(--unconfirmed)' : '#555';
+            if (!isError && msg !== '' && !msg.includes('⏳') && !msg.includes('🔄')) {
+                setTimeout(() => { loader.textContent = ''; }, 3000);
+            }
+        }
+
+        function fetchOrders() {
+            showLoading('جاري مزامنة البيانات من الشيت... ⏳');
+            fetch(GOOGLE_SCRIPT_URL)
+                .then(response => response.json())
+                .then(json => {
+                    if(json.result === 'success') {
+                        globalOrders = json.data;
+                        renderTable(filterOrders(globalOrders, currentFilter));
+                        calculateStats(globalOrders);
+                        showLoading('تم التحديث بنجاح ✅');
+                    } else {
+                        showLoading('حدث خطأ في جلب البيانات ❌', true);
+                    }
+                })
+                .catch(() => {
+                    showLoading('فشل الاتصال بالشيت ❌', true);
+                });
+        }
+
+        function formatReadableDate(rawDate) {
+            if(!rawDate) return '-';
+            let d = new Date(rawDate);
+            if (isNaN(d.getTime())) return rawDate;
+            let dd = ('0' + d.getDate()).slice(-2);
+            let mm = ('0' + (d.getMonth() + 1)).slice(-2);
+            let yyyy = d.getFullYear();
+            let hh = ('0' + d.getHours()).slice(-2);
+            let min = ('0' + d.getMinutes()).slice(-2);
+            return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+        }
+
+        function filterOrders(orders, status) {
+            if (status === 'الكل') return orders;
+            return orders.filter(o => {
+                const keys = Object.keys(o);
+                const orderStatus = o[keys[14]] ? String(o[keys[14]]).trim() : 'قيد المعالجة';
+                return orderStatus === status;
+            });
+        }
+
+        function applyFilter(status, btnElement) {
+            currentFilter = status;
+            document.querySelectorAll('.btn-filter').forEach(b => b.classList.remove('active'));
+            btnElement.classList.add('active');
+            renderTable(filterOrders(globalOrders, status));
+        }
+
+        function renderTable(orders) {
+            const tbody = document.getElementById('ordersTableBody');
+            tbody.innerHTML = '';
+
+            if(orders.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="15" style="text-align:center; padding:20px; color:#999;">لا توجد طلبات مسجلة تطابق التصفية الحالية.</td></tr>';
+                return;
+            }
+
+            orders.forEach(order => {
+                const rowData = Object.values(order);
+                
+                // التأكد من وجود الزبون (العمود 3) أو رقم الهاتف (العمود 4)
+                if(!rowData[3] && !rowData[4]) return;
+
+                // حالة الطلب في العمود 14
+                const currentStatus = rowData[14] ? String(rowData[14]).trim() : "قيد المعالجة";
+                let statusClass = 'pending';
+                if(currentStatus === 'مؤكد') statusClass = 'confirmed';
+                if(currentStatus === 'غير مؤكد') statusClass = 'unconfirmed';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <button class="btn-action btn-edit" onclick="openEditModal(${order.rowNum})">تعديل ✏️</button>
+                        <button class="btn-action btn-delete" onclick="deleteOrder(${order.rowNum})">حذف 🗑️</button>
+                    </td>
+                    <td>
+                        <select class="status-select ${statusClass}" onchange="changeStatus(this, ${order.rowNum})">
+                            <option value="قيد المعالجة" ${currentStatus === 'قيد المعالجة' ? 'selected' : ''}>قيد المعالجة ⏳</option>
+                            <option value="مؤكد" ${currentStatus === 'مؤكد' ? 'selected' : ''}>مؤكد ✅</option>
+                            <option value="غير مؤكد" ${currentStatus === 'غير مؤكد' ? 'selected' : ''}>غير مؤكد ❌</option>
+                        </select>
+                    </td>
+                    <td style="font-weight:bold; color:var(--primary-gold);">#${rowData[1] || '-'}</td>
+                    <td class="date-cell">${formatReadableDate(rowData[2])}</td>
+                    <td style="font-weight:bold;">${rowData[3] || '-'}</td>
+                    <td dir="ltr" style="font-weight:bold; color:#2980b9;">${rowData[4] || '-'}</td>
+                    <td class="address-cell">${rowData[5] || '-'}</td>
+                    <td>${rowData[6] || '-'}</td>
+                    <td><span style="background:#eee; padding:3px 8px; border-radius:4px; font-size:0.85rem;">${rowData[7] || '-'}</span></td>
+                    <td style="font-size:0.85rem;">${rowData[8] || '-'}</td>
+                    <td>${rowData[9] || '-'}</td>
+                    <td style="font-weight:bold;">${rowData[10] || '-'}</td>
+                    <td>${rowData[11] || '-'}</td>
+                    <td style="color:#9b59b6; font-weight:bold;">${rowData[12] || '-'}</td>
+                    <td style="font-weight:900; color:#27ae60;">${rowData[13] || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function changeStatus(selectElement, rowNum) {
+            const newStatus = selectElement.value;
+            selectElement.className = 'status-select ' + (newStatus === 'مؤكد' ? 'confirmed' : (newStatus === 'غير مؤكد' ? 'unconfirmed' : 'pending'));
+            
+            showLoading('جاري حفظ الحالة الجديدة... 🔄');
+
+            const formData = new URLSearchParams();
+            formData.append('action', 'updateStatus');
+            formData.append('rowNum', rowNum);
+            formData.append('status', newStatus);
+
+            fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: formData })
+                .then(() => {
+                    let order = globalOrders.find(o => o.rowNum === rowNum);
+                    if(order) {
+                        const keys = Object.keys(order);
+                        order[keys[14]] = newStatus;
+                    }
+                    calculateStats(globalOrders);
+                    showLoading('تم حفظ الحالة بنجاح ✅');
+                    if (currentFilter !== 'الكل') {
+                        renderTable(filterOrders(globalOrders, currentFilter));
+                    }
+                })
+                .catch(() => showLoading('فشل تغيير الحالة ❌', true));
+        }
+
+        function openEditModal(rowNum) {
+            const order = globalOrders.find(o => o.rowNum === rowNum);
+            if(!order) return;
+
+            const rowData = Object.values(order);
+
+            document.getElementById('editRowNum').value = rowNum;
+            document.getElementById('editClient').value = rowData[3] || "";
+            document.getElementById('editPhone').value = rowData[4] || "";
+            document.getElementById('editAddress').value = rowData[5] || "";
+            document.getElementById('editWilaya').value = rowData[6] || "";
+            document.getElementById('editLivraison').value = rowData[7] || "";
+            document.getElementById('editProduit').value = rowData[8] || "";
+            document.getElementById('editCouleur').value = rowData[9] || "";
+            document.getElementById('editTaille').value = rowData[10] || "";
+            document.getElementById('editPrixProd').value = rowData[11] || "";
+            document.getElementById('editPrixLivraison').value = rowData[12] || "";
+            document.getElementById('editPrixTotal').value = rowData[13] || "";
+
+            document.getElementById('editModal').classList.add('active');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('active');
+        }
+
+        function saveEditedOrder() {
+            showLoading('جاري حفظ التعديلات... 🔄');
+            const rowNum = document.getElementById('editRowNum').value;
+
+            const formData = new URLSearchParams();
+            formData.append('action', 'updateRow');
+            formData.append('rowNum', rowNum);
+            formData.append('client', document.getElementById('editClient').value);
+            formData.append('phone', document.getElementById('editPhone').value);
+            formData.append('address', document.getElementById('editAddress').value);
+            formData.append('wilaya', document.getElementById('editWilaya').value);
+            formData.append('type_livraison', document.getElementById('editLivraison').value);
+            formData.append('produit', document.getElementById('editProduit').value);
+            formData.append('couleur', document.getElementById('editCouleur').value);
+            formData.append('taille', document.getElementById('editTaille').value);
+            formData.append('prix_produit', document.getElementById('editPrixProd').value);
+            formData.append('prix_livraison', document.getElementById('editPrixLivraison').value);
+            formData.append('prix_total', document.getElementById('editPrixTotal').value);
+
+            closeEditModal();
+
+            fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: formData })
+                .then(() => {
+                    showLoading('تم حفظ التعديلات بنجاح ✅');
+                    setTimeout(fetchOrders, 500); 
+                })
+                .catch(() => showLoading('فشل التعديل، تحقق من الشبكة ❌', true));
+        }
+
+        function deleteOrder(rowNum) {
+            if(!confirm("⚠️ تحذير: هل أنت متأكد تماماً من حذف هذه الطلبية نهائياً؟")) return;
+
+            showLoading('جاري حذف الطلب... 🗑️');
+
+            const formData = new URLSearchParams();
+            formData.append('action', 'deleteRow');
+            formData.append('rowNum', rowNum);
+
+            fetch(GOOGLE_SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: formData })
+                .then(() => {
+                    showLoading('تم حذف الطلب بنجاح ✅');
+                    setTimeout(fetchOrders, 500);
+                })
+                .catch(() => showLoading('فشل الحذف، تحقق من الشبكة ❌', true));
+        }
+
+        function calculateStats(orders) {
+            const validOrders = orders.filter(o => Object.values(o)[3] || Object.values(o)[4]);
+            let pendingCount = 0, confirmedCount = 0, unconfirmedCount = 0;
+            let totalProductMoney = 0, totalDeliveryMoney = 0;
+
+            validOrders.forEach(o => {
+                const vals = Object.values(o);
+                const status = (vals[14] || '').trim();
+                
+                if(status === 'مؤكد') confirmedCount++;
+                else if(status === 'غير مؤكد') unconfirmedCount++;
+                else pendingCount++;
+
+                let prodPrice = parseInt((vals[11] || "0").toString().replace(/\D/g, '')) || 0;
+                let deliveryCost = parseInt((vals[12] || "0").toString().replace(/\D/g, '')) || 0;
+
+                totalProductMoney += prodPrice;
+                totalDeliveryMoney += deliveryCost;
+            });
+
+            document.getElementById('statTotal').textContent = validOrders.length;
+            document.getElementById('statPending').textContent = pendingCount;
+            document.getElementById('statConfirmed').textContent = confirmedCount;
+            document.getElementById('statUnconfirmed').textContent = unconfirmedCount;
+            document.getElementById('statProductsMoney').textContent = totalProductMoney.toLocaleString();
+            document.getElementById('statDeliveryMoney').textContent = totalDeliveryMoney.toLocaleString();
+        }
+    </script>
+</body>
+</html>
+```
